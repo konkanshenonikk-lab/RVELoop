@@ -4,6 +4,8 @@ import site
 import sys
 from importlib.metadata import distribution, version
 from pathlib import Path
+from tempfile import TemporaryDirectory
+import subprocess
 
 
 async def check_server():
@@ -18,6 +20,21 @@ async def check_server():
 
     name = "loop-protocol-mcp.exe" if sys.platform == "win32" else "loop-protocol-mcp"
     executable = Path(sys.executable).with_name(name)
+    repair = executable.with_name("rveloop" + executable.suffix)
+    with TemporaryDirectory() as example:
+        target = Path(example) / "answer.txt"
+        target.write_bytes(b"11")
+        decision = {"action": "PATCH", "diagnosis": "Total is one short.",
+                    "edits": [{"file": "answer.txt", "search": "11", "replace": "12"}]}
+        cli = subprocess.run(
+            [str(repair), "--stdio", "--target", target.name, "--spec", "Return twelve", "--",
+             sys.executable, "-c", "assert open('answer.txt').read() == '12'"],
+            cwd=example, text=True, input=json.dumps(decision) + "\n", capture_output=True, timeout=20,
+        )
+        assert cli.returncode == 0, cli.stderr
+        first, last = map(json.loads, cli.stdout.splitlines())
+        assert len(first["messages"]) == 2 and last == {"action": "DONE"}
+        assert target.read_bytes() == b"12"
     process = await asyncio.create_subprocess_exec(
         str(executable), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
     )

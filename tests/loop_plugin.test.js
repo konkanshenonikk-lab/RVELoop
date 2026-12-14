@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
   PROTOCOL_TEXT, getSystemPrompt, injectLoopProtocol, loopUntilVerified,
   stripTag, verifyResponseTag, wrapPrompt,
 } from "../loop_plugin.js";
+
+test("bundled instructions match the shipped protocol", () => {
+  const protocol = readFileSync(new URL("../LOOP_PROTOCOL.md", import.meta.url), "utf8");
+  assert.equal(PROTOCOL_TEXT, protocol.trim().replaceAll("\r\n", "\n"));
+});
 
 const claim = "11\n[LOOP: VERIFIED | CYCLES: 1 | OPEN: 0]";
 const prompt = "Add 2, 3 and 7.";

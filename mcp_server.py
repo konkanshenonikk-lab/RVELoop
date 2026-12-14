@@ -6,7 +6,7 @@ from loop_plugin import PROTOCOL_TEXT, get_system_prompt, verify_response_tag
 
 mcp = MCPServer(
     "Loop Engineering",
-    version="2.4.0",
+    version="2.5.0",
     instructions="Use the protocol when the user asks to solve a task iteratively.",
 )
 

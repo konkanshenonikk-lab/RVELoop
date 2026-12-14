@@ -1,7 +1,7 @@
 /** Loop Engineering prompt adapters and a bounded, verifier-driven loop. */
 
 const BUNDLED_PROTOCOL = [
-  "# LOOP ENGINEERING PROTOCOL v2.3",
+  "# LOOP ENGINEERING PROTOCOL v2.5",
   "",
   "## 1. Set the goal",
   "",
@@ -21,7 +21,16 @@ const BUNDLED_PROTOCOL = [
   "",
   "## 4. Report the result",
   "",
-  "Return the deliverable or link, the relevant checks actually performed, and any material assumptions or open items. For edits, share file links or changed excerpts when useful. Give brief updates for meaningful changes, blockers, or host requirements. Keep action-by-action narration and repeated logs out of the answer. Honor the requested level of detail."
+  "Return the deliverable or link, the relevant checks actually performed, and any material assumptions or open items. For edits, share file links or changed excerpts when useful. Give brief updates for meaningful changes, blockers, or host requirements. Keep action-by-action narration and repeated logs out of the answer. Honor the requested level of detail.",
+  "",
+  "## HARDCORE file repair",
+  "",
+  "Use this path when the acceptance criterion can be checked by running a project command and the repair has a named source file. Keep the verifier under the caller's control. Run it before asking for a patch. Exit zero finishes the task immediately.",
+  "",
+  "1. On failure, start a fresh model request with the spec, file name, a source window around the reported target line, and the last 20 lines of verifier output. Retain the previous error hash and retry count in the controller. Exclude prior chat turns.",
+  "2. The worker returns one JSON object. `PATCH` includes an evidence-based diagnosis of at most 12 words and exact `file`, `search` and `replace` fields per edit. `ESCALATE` includes a short diagnosis. Reserve `DONE` for a passing verifier.",
+  "3. Match each search against complete lines in the visible window. Require a unique match in the full target, validate every edit against the same snapshot, then apply them together. Reject overlapping edits, stale source, and edits to a different file.",
+  "4. Rerun the same check after every write, including the last allowed attempt. If the error hash repeats, switch strategy and use the configured stronger model if available. Stop after three failed applied patches, an explicit escalation, or the model-call budget (default five). Report the last check and any outstanding change."
 ].join("\n");
 const override = typeof process !== "undefined" && process.versions?.node
   ? process.env.LOOP_PROTOCOL_PATH

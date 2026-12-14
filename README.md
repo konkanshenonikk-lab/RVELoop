@@ -1,4 +1,4 @@
-# Loop Engineering v2.4
+# Loop Engineering v2.5
 
 Loop Engineering helps an AI work through a task, check the result, and revise when a check fails. It keeps progress updates brief and returns the result, relevant verification, and any open items.
 
@@ -54,6 +54,30 @@ In OpenCode, use `@loop-engineering` in your prompt to load the skill.
 Agents that read an `AGENTS.md` file can use the included file alongside `LOOP_PROTOCOL.md`. For Cursor, use the protocol as a project rule. The `.cursorrules` file is included for setups that read it.
 
 The protocol defaults to **AUTO**. It uses one work-and-check cycle for simple tasks and up to five for complex tasks. You can ask for **LITE** or **HARDCORE** explicitly. The cycle runs inside the active task.
+
+## Repair a source file in HARDCORE mode
+
+In Codex, Claude Code or OpenCode with the skill installed, try this with your own source file and existing check.
+
+> Use Loop Engineering in HARDCORE mode. Fix the total in `src/calculator.py`. Run `python -m unittest discover -s tests` before and after each edit.
+
+The [bundled controller](skills/loop-engineering/scripts/rve_kernel.py) can also run independently with Python 3.10+. Install it from the repository with `python -m pip install .`, then run this command **from the project you want to fix**. Use a trusted verifier that actually checks the stated requirement, runs fresh code and exits zero on success.
+
+```text
+rveloop --target src/calculator.py --spec "The total includes every item" --endpoint http://localhost:8000/v1/chat/completions --model YOUR_MODEL_ID -- python -m unittest discover -s tests
+```
+
+Supply the model ID from your server. For an authenticated endpoint, set `RVELOOP_API_KEY` in your environment. The configured endpoint receives the spec, a source window and the verifier excerpt. An agent or adapter that manages its own model can use `--stdio` in place of `--endpoint` and `--model`. Each request is one JSON line containing `model` and `messages`. Reply with one raw JSON decision on a line. A worker can return an edit such as this one.
+
+```json
+{"action":"PATCH","diagnosis":"The slice skips the last item.","edits":[{"file":"src/calculator.py","search":"def total(items):\n    values = items[:-1]\n    return sum(values)","replace":"def total(items):\n    return sum(items)"}]}
+```
+
+The controller runs the verifier first. On failure it sends a fresh snapshot with up to 30 lines on either side of the reported target line and up to 20 diagnostic lines. Use `--line N` to supply a fallback when the verifier gives no target location. An exact search must cover 3–10 complete lines, or the entire file if it has fewer than three. Every edit in the reply must match before the controller writes the file.
+
+The endpoint adapter requests JSON output, temperature zero and an 800-token output cap. Use `--prefill` only with endpoints that accept an assistant prefix, `--no-json-mode` for servers without JSON mode, and `--max-tokens N` to change the output limit. Strict local validation applies in every mode. `--strong-model ID` selects another model on the same endpoint when the verifier repeats an error.
+
+A passing baseline costs zero model calls. A passing check after a patch returns `{"action":"DONE"}` and exit code 0. Three failed applied patches or the call limit (default five, adjustable with `--rounds`) end in `ESCALATE` and exit code 1. Applied edits stay in the working tree for review.
 
 ## Run the loop from your app
 

@@ -1,6 +1,6 @@
 {
   "name": "loop-engineering-plugin",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Provider-neutral work and verification loop for AI applications",
   "type": "module",
   "license": "Apache-2.0",
@@ -9,6 +9,6 @@
   "scripts": {
     "test": "node --test tests/loop_plugin.test.js"
   },
-  "files": ["loop_plugin.js", "LOOP_PROTOCOL.md"],
+  "files": ["loop_plugin.js", "LOOP_PROTOCOL.md", "skills/loop-engineering/SKILL.md", "skills/loop-engineering/scripts/*.py", "skills/loop-engineering/agents/openai.yaml"],
   "private": true
 }

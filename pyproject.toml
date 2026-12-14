@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "loop-engineering-plugin"
-version = "2.4.0"
+version = "2.5.0"
 description = "Provider-neutral work and verification loop for AI applications"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -17,6 +17,11 @@ mcp = ["mcp>=2,<3"]
 
 [project.scripts]
 loop-protocol-mcp = "mcp_server:main"
+rveloop = "rveloop_engine.rve_kernel:main"
 
 [tool.setuptools]
 py-modules = ["loop_plugin", "mcp_server"]
+packages = ["rveloop_engine"]
+
+[tool.setuptools.package-dir]
+rveloop_engine = "skills/loop-engineering/scripts"

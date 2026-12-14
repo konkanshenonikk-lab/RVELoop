@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 
 from loop_plugin import (
     PROTOCOL_TEXT,
@@ -16,6 +17,10 @@ PROMPT = "Add 2, 3 and 7."
 
 
 class LoopTests(unittest.TestCase):
+    def test_default_instructions_match_shipped_protocol(self):
+        protocol = Path(__file__).resolve().parents[1] / "LOOP_PROTOCOL.md"
+        self.assertEqual(PROTOCOL_TEXT, protocol.read_text(encoding="utf-8").strip())
+
     def test_footer_is_a_claim_and_no_verifier_uses_one_round(self):
         result = loop_until_verified(lambda _: CLAIM, PROMPT)
 

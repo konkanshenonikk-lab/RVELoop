@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "loop-engineering",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Work through a problem in a bounded loop, verify progress, and keep updates concise.",
   "author": { "name": "Loop Engineering" },
   "license": "Apache-2.0",
