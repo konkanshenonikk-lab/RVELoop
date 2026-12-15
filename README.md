@@ -20,7 +20,7 @@ See the [Python example](#python) or [JavaScript example](#javascript).
 Add this GitHub repository as a plugin marketplace. If you're installing from a ZIP, use the absolute path of the extracted folder as the marketplace source.
 
 ```text
-codex plugin marketplace add konkanshenonikk-lab/LoopChat
+codex plugin marketplace add konkanshenonikk-lab/RVELoop
 codex plugin add loop-engineering@loop-engineering-local
 ```
 
@@ -31,7 +31,7 @@ Open a new Codex session, run `/skills`, and select **Loop Engineering** for you
 Use the same GitHub repository or extracted folder as the marketplace source.
 
 ```text
-claude plugin marketplace add konkanshenonikk-lab/LoopChat
+claude plugin marketplace add konkanshenonikk-lab/RVELoop
 claude plugin install loop-engineering@loop-engineering-local
 ```
 
