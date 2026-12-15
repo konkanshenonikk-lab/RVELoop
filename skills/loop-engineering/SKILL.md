@@ -38,6 +38,8 @@ Use this path when the acceptance criterion can be checked by running a project 
 
 For a single-file HARDCORE repair, use [the Python controller](scripts/rve_kernel.py) with Python 3.10 or later. Resolve the script relative to this installed skill. Run it from the user's project directory so file names and the verifier resolve there.
 
+For an empty target, send a single edit with an empty `search` and one to ten replacement lines.
+
 - With an active agent that can exchange lines with a process, start `python "<skill-directory>/scripts/rve_kernel.py" --stdio --target src/calculator.py --spec "Return the sum" -- python -m unittest discover -s tests`. Substitute the task's actual file, spec and check. On each request read the system instruction and user snapshot in `messages`, then write exactly one JSON decision followed by a newline. Final output is `{"action":"DONE"}` or `{"action":"ESCALATE","diagnosis":"..."}`.
 - With a user-configured chat completions endpoint, replace `--stdio` with `--endpoint <full-url> --model <model-id>`. The controller sends it the spec, source window and diagnostic excerpt. Use `RVELOOP_API_KEY` if the endpoint needs credentials.
 - If the host only offers one-shot tools, carry out the four steps above with its read, edit and check tools. Preserve the same bounds, surface the actual verifier result, and never claim a fresh model context unless the host supplied one.

@@ -73,7 +73,7 @@ Supply the model ID from your server. For an authenticated endpoint, set `RVELOO
 {"action":"PATCH","diagnosis":"The slice skips the last item.","edits":[{"file":"src/calculator.py","search":"def total(items):\n    values = items[:-1]\n    return sum(values)","replace":"def total(items):\n    return sum(items)"}]}
 ```
 
-The controller runs the verifier first. On failure it sends a fresh snapshot with up to 30 lines on either side of the reported target line and up to 20 diagnostic lines. Use `--line N` to supply a fallback when the verifier gives no target location. An exact search must cover 3–10 complete lines, or the entire file if it has fewer than three. Every edit in the reply must match before the controller writes the file.
+The controller runs the verifier first. On failure it sends a fresh snapshot with up to 30 lines on either side of the reported target line and up to 20 diagnostic lines. Use `--line N` to supply a fallback when the verifier gives no target location. An exact search must cover 3–10 complete lines, or the entire file if it has one or two lines. For an empty file, supply a single edit with `"search": ""` and one to ten replacement lines. Every edit in the reply must match before the controller writes the file.
 
 The endpoint adapter requests JSON output, temperature zero and an 800-token output cap. Use `--prefill` only with endpoints that accept an assistant prefix, `--no-json-mode` for servers without JSON mode, and `--max-tokens N` to change the output limit. Strict local validation applies in every mode. `--strong-model ID` selects another model on the same endpoint when the verifier repeats an error.
 
@@ -91,7 +91,7 @@ Give the runner two callbacks. The model adapter takes chat messages and returns
 | `{"status": "retry", "feedback": "Short failed check"}` | Revise within the round limit. Try a different approach when the same check fails twice. |
 | `{"status": "blocked", "feedback": "Missing prerequisite"}` | Return `BLOCKED` and the feedback. |
 
-The SDK defaults to three rounds in AUTO, one in LITE, and five in HARDCORE. Override the limit with `max_rounds` or `maxRounds` from one to five. LITE stays at one. The runner returns `PARTIAL` at the limit or when the same failure persists after an alternate approach. Without a verifier, it makes one call and returns `UNVERIFIED`.
+The SDK defaults to three rounds in AUTO and five in HARDCORE. In those modes, set `max_rounds` or `maxRounds` to an integer from one to five to override the default. LITE always runs one round, even if you supply a higher valid limit. The runner returns `PARTIAL` at the limit or when the same failure persists after an alternate approach. Without a verifier, it makes one call and returns `UNVERIFIED`.
 
 ### Python
 
@@ -136,7 +136,7 @@ console.log(result.text, result.status.status); // 12 VERIFIED
 
 The result contains the last candidate, the number of calls in `rounds`, and a `status` object with `status`, `verified`, `reason`, and `feedback`. Adapter and checker errors propagate to the app.
 
-Each request uses short candidate instructions. A retry carries the original task, up to 400 characters of check feedback, and the latest candidate if it fits within 2,000 characters. Earlier attempts stay out of retry prompts. To enforce a per-call generation cap, set `max_output_tokens` in Python or `maxOutputTokens` in JavaScript and forward it from your adapter to the model provider’s output-limit setting. The Python adapter receives it as a keyword argument. The JavaScript adapter receives it in the second argument, `{ maxOutputTokens }`. Provider usage also depends on its input, reasoning, and caching rules.
+Each request uses short candidate instructions. A retry carries the original task, up to 400 characters of check feedback, and the latest candidate if it fits within 2,000 characters. A short assistant message preserves turn order when the candidate is blank or too long. Earlier attempts stay out of retry prompts. To enforce a per-call generation cap, set `max_output_tokens` in Python or `maxOutputTokens` in JavaScript and forward it from your adapter to the model provider’s output-limit setting. The Python adapter receives it as a keyword argument. The JavaScript adapter receives it in the second argument, `{ maxOutputTokens }`. Provider usage also depends on its input, reasoning, and caching rules.
 
 For prompt-only use, call `get_system_prompt` / `getSystemPrompt`, `inject_loop_protocol` / `injectLoopProtocol`, or `wrap_prompt` / `wrapPrompt`. An application can set `LOOP_PROTOCOL_PATH` in Python or Node to use a custom protocol for those helpers. `verify_response_tag` / `verifyResponseTag` reads legacy footers as claims. The SDK uses the verifier callback to decide whether a check passed.
 
@@ -148,7 +148,7 @@ Use the `loop_engineering_system_prompt` prompt, the `loop://protocol` resource,
 
 ## Tests
 
-Run from the repository root.
+Run from the repository root. On Python 3.10, first run `python -m pip install tomli` for the layout check.
 
 ```text
 python -m unittest discover -s tests -v
@@ -156,7 +156,7 @@ python tests/check_plugin_layout.py -v
 npm test
 ```
 
-GitHub Actions also builds the Python distributions, checks the npm tarball, and tests the installed MCP command over stdio with the minimum and latest resolvable MCP SDK versions.
+GitHub Actions builds the Python distributions, checks the npm tarball, and tests the installed MCP command over stdio. The Ubuntu job uses Python 3.10 with MCP pinned to `2.0.0`. The Windows job uses Python 3.14 and lets pip select the latest compatible MCP release allowed by the package’s `[mcp]` extra.
 
 ## License
 

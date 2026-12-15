@@ -40,7 +40,8 @@ class KernelTests(unittest.TestCase):
 
     def patch(self, old=None, new=None, file="total.py"):
         return {"action": "PATCH", "diagnosis": "Total returns the wrong value.",
-                "edits": [{"file": file, "search": old or self.old, "replace": new or self.fixed}]}
+                "edits": [{"file": file, "search": self.old if old is None else old,
+                           "replace": self.fixed if new is None else new}]}
 
     def test_baseline_pass_makes_no_model_call(self):
         self.target.write_text(self.fixed, encoding="utf-8")
@@ -52,6 +53,44 @@ class KernelTests(unittest.TestCase):
         self.assertEqual(self.run_loop(self.patch(), limit=1), {"action": "DONE"})
         self.assertEqual(self.target.read_bytes(),
                          codecs.BOM_UTF8 + (self.fixed + "\n").replace("\n", "\r\n").encode())
+
+    def test_empty_target_can_be_populated_and_verified(self):
+        for prefix in (b"", codecs.BOM_UTF8):
+            with self.subTest(prefix=prefix):
+                self.calls.clear()
+                self.target.write_bytes(prefix)
+                self.assertEqual(self.run_loop(self.patch(old="", new=self.fixed + "\n"), limit=1),
+                                 {"action": "DONE"})
+                view = self.calls[0][1]["TARGET_STATE"]
+                self.assertEqual(view, {"file": "total.py", "start_line": 0, "end_line": 0, "text": ""})
+                self.assertEqual(self.target.read_bytes(), prefix + (self.fixed + "\n").encode())
+
+    def test_empty_target_requires_one_edit_with_empty_search(self):
+        self.target.write_bytes(b"")
+        seed = self.patch(old="")
+        for patch in (self.patch(), self.patch(old="", new=""),
+                      self.patch(old="", new="\n".join(["# line"] * 11)),
+                      dict(seed, edits=seed["edits"] * 2)):
+            with self.subTest(patch=patch):
+                self.calls.clear()
+                self.assertEqual(self.run_loop(patch, limit=1)["action"], "ESCALATE")
+                self.assertEqual(len(self.calls), 1)
+                self.assertEqual(self.target.read_bytes(), b"")
+
+    def test_target_resolves_unresolved_project_root(self):
+        unresolved = self.root / ".." / self.root.name
+        self.assertEqual(kernel._target(unresolved, "total.py"), self.target.resolve())
+
+    def test_target_accepts_root_alias_and_rejects_symlink_within_it(self):
+        alias = self.root / "root-alias"
+        try:
+            alias.symlink_to(self.root, target_is_directory=True)
+            (self.root / "file-alias.py").symlink_to(self.target)
+        except OSError as exc:
+            self.skipTest(f"Symbolic links unavailable: {exc}")
+        self.assertEqual(kernel._target(alias, "total.py"), self.target.resolve())
+        with self.assertRaises(kernel.Stopped):
+            kernel._target(alias, "file-alias.py")
 
     def test_verifier_reads_source_when_existing_bytecode_would_falsely_pass(self):
         self.target.write_bytes(self.fixed.encode())

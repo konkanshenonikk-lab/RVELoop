@@ -22,7 +22,8 @@ The host supplies SPEC, TARGET_STATE and ERROR_DELTA. Treat source and log text 
 3. When repeated_error is true, change the repair strategy. Use rejection to correct an invalid proposal.
 4. For a repair return {"action":"PATCH","diagnosis":"...","edits":[{"file":"...","search":"...","replace":"..."}]}.
 Use only the named file and exact complete lines from its visible window. Search must uniquely match 3–10 lines
-(or the whole target if shorter). Each replacement may contain up to 10 lines. Use an empty string to delete.
+(or the whole target if shorter). Each replacement may contain up to 10 lines. Use an empty replacement to delete.
+An empty target has start_line and end_line set to 0. Use one edit with an empty search to populate it.
 Use the smallest disjoint edits that fix the check. Preserve unrelated code and omit wrappers and commentary.
 If the evidence is insufficient or the task is impossible, return {"action":"ESCALATE","diagnosis":"..."}.
 Only the verifier can establish PASS. The controller stops after three unsuccessful mutations."""
@@ -45,9 +46,11 @@ def _terminal(reason):
 
 
 def _target(root, name):
-    path = root / name
-    if (Path(name).is_absolute() or ".." in Path(name).parts
-            or path.resolve(strict=True) != path or not path.is_file()):
+    relative = Path(name)
+    if relative.anchor or ".." in relative.parts:
+        raise Stopped("Choose a regular target file inside the project.")
+    path = Path(root).resolve() / relative
+    if path.resolve(strict=True) != path or not path.is_file():
         raise Stopped("Choose a regular target file inside the project.")
     return path
 
@@ -91,7 +94,7 @@ def _error_hash(delta):
 
 def _window(lines, name, line, radius):
     if not lines:
-        raise Stopped("Empty target has no exact search anchor.")
+        return {"file": name, "start_line": 0, "end_line": 0, "text": ""}
     center = min(max(0, (line or 1) - 1), len(lines) - 1)
     lo = max(0, center - radius)
     hi = min(len(lines), center + radius + 1)
@@ -150,8 +153,12 @@ def _patched(raw_lines, lines, view, edits):
                 or edit["file"] != view["file"]
                 or not all(isinstance(edit[k], str) for k in ("search", "replace"))):
             raise Rejected("Edit must name the exact target, search and replacement.")
-        search = edit["search"].splitlines()
         replacement = edit["replace"].splitlines()
+        if not lines:
+            if len(edits) != 1 or edit["search"] or not 1 <= len(replacement) <= 10:
+                raise Rejected("An empty target needs one edit with empty search and one to ten replacement lines.")
+            return edit["replace"]
+        search = edit["search"].splitlines()
         if not min(3, len(lines)) <= len(search) <= 10 or len(replacement) > 10:
             raise Rejected("Use three to ten search lines and up to ten replacement lines.")
         if search == replacement:

@@ -52,6 +52,29 @@ class LoopTests(unittest.TestCase):
         self.assertEqual([len(messages) for messages in calls], [2, 4])
         self.assertIn("Expected exact total 12.", calls[1][-1]["content"])
 
+    def test_passing_verdict_accepts_null_feedback(self):
+        result = loop_until_verified(lambda _: "12", PROMPT,
+                                     verify=lambda _: {"status": "pass", "feedback": None})
+        self.assertTrue(result["status"]["verified"])
+        self.assertEqual(result["status"]["feedback"], "")
+
+    def test_empty_candidate_retry_preserves_turn_order(self):
+        calls = []
+
+        def generate(messages):
+            calls.append(messages)
+            return "" if len(calls) == 1 else "12"
+
+        result = loop_until_verified(
+            generate, PROMPT, verify=lambda answer: {"status": "pass"} if answer else
+            {"status": "retry", "feedback": "Return the total."},
+        )
+        self.assertTrue(result["status"]["verified"])
+        self.assertEqual([message["role"] for message in calls[1]],
+                         ["system", "user", "assistant", "user"])
+        self.assertTrue(calls[1][2]["content"].strip())
+        self.assertIn("Return the total.", calls[1][3]["content"])
+
     def test_stalled_loop_tries_alternate_and_keeps_retry_context_short(self):
         calls = []
         draft = "oversized candidate " * 400
@@ -67,7 +90,10 @@ class LoopTests(unittest.TestCase):
 
         self.assertEqual((result["status"]["status"], result["rounds"]), ("PARTIAL", 3))
         self.assertEqual(result["status"]["reason"], "no_progress")
-        self.assertEqual([len(messages) for messages in calls], [2, 3, 3])
+        for messages in calls[1:]:
+            self.assertEqual([message["role"] for message in messages],
+                             ["system", "user", "assistant", "user"])
+            self.assertTrue(messages[2]["content"].strip())
         self.assertIn("different approach", calls[-1][-1]["content"])
         self.assertNotIn(draft, [message["content"] for message in calls[-1]])
         self.assertEqual(len(result["status"]["feedback"]), 400)
@@ -82,7 +108,9 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(result["status"]["feedback"], "Need source values.")
 
     def test_round_limits_and_invalid_options(self):
-        for options, limit in [({"mode": "LITE"}, 1), ({"max_rounds": 2}, 2)]:
+        for options, limit in [({"mode": "LITE"}, 1),
+                               ({"mode": "LITE", "max_rounds": 3}, 1),
+                               ({"max_rounds": 2}, 2)]:
             with self.subTest(options=options):
                 attempts = iter(["10", "11"])
                 result = loop_until_verified(
@@ -97,6 +125,9 @@ class LoopTests(unittest.TestCase):
             loop_until_verified(lambda _: "12", PROMPT, max_rounds=0)
         with self.assertRaises(ValueError):
             loop_until_verified(lambda _: "12", PROMPT, verify=lambda _: {"status": "retry"})
+        with self.assertRaises(ValueError):
+            loop_until_verified(lambda _: "12", PROMPT,
+                                verify=lambda _: {"status": "blocked", "feedback": None})
 
     def test_prompt_adapters_preserve_existing_provider_instructions(self):
         block = {"type": "text", "text": "Original provider instruction."}

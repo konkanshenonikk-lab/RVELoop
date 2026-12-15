@@ -158,7 +158,10 @@ def loop_until_verified(
     verify: Callable[[str], dict] | None = None,
     max_output_tokens: int | None = None,
 ) -> dict:
-    """Generate one candidate per round and let the caller's verifier decide."""
+    """Generate one candidate per round and let the caller's verifier decide.
+
+    LITE always runs one round. max_rounds overrides the default in AUTO or HARDCORE.
+    """
     selected = _mode(mode)
     limit = _DEFAULT_ROUNDS[selected] if max_rounds is None else max_rounds
     if type(limit) is not int or not 1 <= limit <= 5:
@@ -192,7 +195,9 @@ def loop_until_verified(
         if not isinstance(verdict, dict) or verdict.get("status") not in ("pass", "retry", "blocked"):
             raise ValueError("The verifier must return status pass, retry, or blocked.")
         check_status = verdict["status"]
-        note = verdict.get("feedback", "")
+        note = verdict.get("feedback")
+        if note is None:
+            note = ""
         if not isinstance(note, str) or (check_status != "pass" and not note.strip()):
             raise ValueError("The verifier must provide short feedback for retry or blocked.")
         note = note.strip()
@@ -213,13 +218,12 @@ def loop_until_verified(
             break
 
         instruction = "Try a different approach." if repeats == 2 else "Revise the candidate."
-        retry_context = []
-        if candidate and len(candidate) <= _MAX_DRAFT:
-            retry_context.append({"role": "assistant", "content": candidate})
-        retry_context.append({
-            "role": "user",
-            "content": f"{instruction} Return the complete revised candidate.\nFailed check\n{feedback}",
-        })
+        draft = candidate if len(candidate) <= _MAX_DRAFT and candidate.strip() else "[Previous candidate omitted.]"
+        retry_context = [
+            {"role": "assistant", "content": draft},
+            {"role": "user",
+             "content": f"{instruction} Return the complete revised candidate.\nFailed check\n{feedback}"},
+        ]
 
     return {
         "text": candidate,

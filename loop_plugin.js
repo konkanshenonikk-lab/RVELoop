@@ -60,8 +60,9 @@ export function buildHeader(mode = "AUTO", customRules = "") {
   if (selected !== "AUTO") {
     header += "\n\nRequested mode is " + selected + ".";
   }
-  if (customRules.trim()) {
-    header += "\n\nAdditional task rules\n" + customRules.trim();
+  const rules = (customRules ?? "").trim();
+  if (rules) {
+    header += "\n\nAdditional task rules\n" + rules;
   }
   return header;
 }
@@ -120,7 +121,9 @@ export function estimateTokens(text = "") {
   return Math.ceil((text ?? "").length / 4);
 }
 
-/** Generate one candidate per round and let the caller's verifier decide. */
+/** Generate one candidate per round. LITE always runs one round.
+ * Use maxRounds to override the default in AUTO or HARDCORE.
+ */
 export async function loopUntilVerified(llm, userPrompt, {
   mode = "AUTO", customRules = "", maxRounds, systemPrompt = "", verify, maxOutputTokens,
 } = {}) {
@@ -138,7 +141,7 @@ export async function loopUntilVerified(llm, userPrompt, {
 
   const candidateRules = "Return only the complete candidate in the requested format. " +
     "Use check feedback to revise and keep the output as short as the task allows.";
-  const system = [candidateRules, systemPrompt.trim(), customRules.trim()].filter(Boolean).join("\n\n");
+  const system = [candidateRules, systemPrompt.trim(), (customRules ?? "").trim()].filter(Boolean).join("\n\n");
   const base = [{ role: "system", content: system }, { role: "user", content: userPrompt }];
   let retryContext = [];
   let lastFailure;
@@ -195,14 +198,11 @@ export async function loopUntilVerified(llm, userPrompt, {
     }
 
     const instruction = repeats === 2 ? "Try a different approach." : "Revise the candidate.";
-    retryContext = [];
-    if (candidate && candidate.length <= MAX_DRAFT) {
-      retryContext.push({ role: "assistant", content: candidate });
-    }
-    retryContext.push({
-      role: "user",
-      content: instruction + " Return the complete revised candidate.\nFailed check\n" + feedback,
-    });
+    const draft = candidate.length <= MAX_DRAFT && candidate.trim() ? candidate : "[Previous candidate omitted.]";
+    retryContext = [
+      { role: "assistant", content: draft },
+      { role: "user", content: instruction + " Return the complete revised candidate.\nFailed check\n" + feedback },
+    ];
   }
 
   return {

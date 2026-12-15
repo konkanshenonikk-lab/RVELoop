@@ -2,6 +2,11 @@ import json
 import unittest
 from pathlib import Path
 
+try:
+    import tomllib
+except ModuleNotFoundError:
+    import tomli as tomllib  # Python 3.10
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -20,6 +25,9 @@ class PackagingTests(unittest.TestCase):
                 self.assertEqual(manifest["license"], portable["license"])
                 if filename != "package.json":
                     self.assertEqual(manifest["name"], portable["name"])
+        with (ROOT / "pyproject.toml").open("rb") as metadata:
+            project = tomllib.load(metadata)["project"]
+        self.assertEqual(project["version"], portable["version"])
 
     def test_marketplaces_resolve_the_shared_skill(self):
         portable = read_manifest("plugin.json")
@@ -32,8 +40,8 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(codex["plugins"][0]["source"], {"source": "local", "path": "./"})
 
         skills = read_manifest(".codex-plugin/plugin.json")["skills"]
+        self.assertEqual(skills, "./skills")
         skill = ROOT / skills / portable["name"] / "SKILL.md"
-        self.assertEqual(skill, ROOT / "skills" / portable["name"] / "SKILL.md")
         self.assertTrue(skill.read_text(encoding="utf-8").startswith(f"---\nname: {portable['name']}\n"))
 
 

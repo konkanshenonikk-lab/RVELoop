@@ -14,7 +14,7 @@ defaults:
 
 jobs:
   python:
-    name: Python ${{ matrix.python }} / ${{ matrix.os }}
+    name: Python ${{ matrix.python }} / ${{ matrix.os }} / ${{ matrix.mcp_label }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -22,9 +22,11 @@ jobs:
         include:
           - os: ubuntu-latest
             python: "3.10"
+            mcp_label: "MCP 2.0.0"
             mcp_requirement: "mcp==2.0.0"
           - os: windows-latest
             python: "3.14"
+            mcp_label: "latest compatible MCP"
             mcp_requirement: ""
     steps:
       - uses: actions/checkout@v7
@@ -33,6 +35,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
+      - name: Install TOML parser for Python 3.10 layout checks
+        if: matrix.python == '3.10'
+        run: python -m pip install tomli
       - name: Run Python and plugin layout tests
         run: |
           python -m unittest discover -s tests -v
@@ -57,7 +62,7 @@ jobs:
           if [[ -n "$MCP_REQUIREMENT" ]]; then
             requirements+=("$MCP_REQUIREMENT")
           fi
-          "$mcp_python" -m pip install "${wheels[0]}[mcp]" "${requirements[@]}"
+          "$mcp_python" -m pip install --upgrade "${wheels[0]}[mcp]" "${requirements[@]}"
           "$mcp_python" -m pip check
           "$mcp_python" -I tests/mcp_smoke.py
 

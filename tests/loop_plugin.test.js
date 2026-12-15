@@ -60,10 +60,38 @@ test("stalled loop tries an alternate and keeps retry context short", async () =
   assert.equal(result.status.status, "PARTIAL");
   assert.equal(result.status.reason, "no_progress");
   assert.equal(result.rounds, 3);
-  assert.deepEqual(calls.map((messages) => messages.length), [2, 3, 3]);
+  for (const messages of calls.slice(1)) {
+    assert.deepEqual(messages.map(({ role }) => role), ["system", "user", "assistant", "user"]);
+    assert.ok(messages[2].content.trim());
+  }
   assert.match(calls.at(-1).at(-1).content, /different approach/);
   assert.ok(!calls.at(-1).some(({ content }) => content === draft));
   assert.equal(result.status.feedback.length, 400);
+});
+
+test("an empty candidate preserves turn order on retry", async () => {
+  const calls = [];
+  const result = await loopUntilVerified((messages) => {
+    calls.push(messages);
+    return calls.length === 1 ? "" : "12";
+  }, prompt, {
+    verify: (text) => text ? { status: "pass" } : { status: "retry", feedback: "Return the total." },
+  });
+  assert.equal(result.status.verified, true);
+  assert.deepEqual(calls[1].map(({ role }) => role), ["system", "user", "assistant", "user"]);
+  assert.ok(calls[1][2].content.trim());
+  assert.match(calls[1][3].content, /Return the total/);
+});
+
+test("null custom rules are treated as omitted", async () => {
+  assert.equal(getSystemPrompt("AUTO", null), getSystemPrompt());
+  assert.equal(wrapPrompt(prompt, "AUTO", null), wrapPrompt(prompt));
+  assert.deepEqual(injectLoopProtocol([], { customRules: null }), injectLoopProtocol());
+  const result = await loopUntilVerified((messages) => {
+    assert.doesNotMatch(messages[0].content, /null|Additional task rules/);
+    return "12";
+  }, prompt, { customRules: null });
+  assert.equal(result.text, "12");
 });
 
 test("a blocked check stops immediately", async () => {
@@ -77,7 +105,9 @@ test("a blocked check stops immediately", async () => {
 });
 
 test("round limits and invalid options", async () => {
-  for (const [options, limit] of [[{ mode: "LITE" }, 1], [{ maxRounds: 2 }, 2]]) {
+  for (const [options, limit] of [
+    [{ mode: "LITE" }, 1], [{ mode: "LITE", maxRounds: 3 }, 1], [{ maxRounds: 2 }, 2],
+  ]) {
     const candidates = ["10", "11"];
     const result = await loopUntilVerified(() => candidates.shift(), prompt, {
       verify: (text) => ({ status: "retry", feedback: "Check " + text }), ...options,
